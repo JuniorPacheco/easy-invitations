@@ -1,0 +1,102 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String?
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  events   Event[]
+  payments Payment[]
+}
+
+model Template {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  category        String?
+  previewImageUrl String
+  templatePath    String
+  isPremium       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  fields TemplateField[]
+  events Event[]
+}
+
+model TemplateField {
+  id         String  @id @default(uuid())
+  fieldKey   String
+  fieldLabel String
+  fieldType  String // text, date, color, image
+  required   Boolean @default(true)
+
+  templateId String
+  template   Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+}
+
+model Event {
+  id         String @id @default(uuid())
+  userId     String
+  templateId String
+
+  title       String
+  slug        String  @unique
+  isPublished Boolean @default(false)
+
+  /// Fecha del evento → si ya pasó, la invitación deja de ser accesible
+  eventDate DateTime
+
+  createdAt DateTime @default(now())
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template Template          @relation(fields: [templateId], references: [id])
+  values   EventFieldValue[]
+  rsvps    Rsvp[]
+  payments Payment[]
+}
+
+model EventFieldValue {
+  id         String @id @default(uuid())
+  eventId    String
+  fieldKey   String
+  fieldValue String // almacenas texto o incluso JSON
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+model Rsvp {
+  id          String   @id @default(uuid())
+  eventId     String
+  guestName   String
+  guestsCount Int      @default(1)
+  status      String // confirmed, declined, pending
+  message     String?
+  createdAt   DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  userId    String
+  eventId   String?
+  amount    Decimal  @db.Decimal(10, 2)
+  currency  String   @default("USD")
+  status    String // paid, pending, failed
+  provider  String?
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id])
+  event Event? @relation(fields: [eventId], references: [id])
+}
